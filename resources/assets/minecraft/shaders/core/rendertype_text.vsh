@@ -20,15 +20,18 @@ out vec4 vertexColor;
 out vec2 texCoord0;
 
 void main() {
-    // vanilla behavior
-    gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);
-    vertexDistance = fog_distance(ModelViewMat, IViewRotMat * Position, FogShape);
-    vertexColor = Color * texelFetch(Sampler2, UV2 / 16, 0);
-    texCoord0 = UV0;
+  vec3 vPos = Position;
+  vertexColor = Color * texelFetch(Sampler2, UV2 / 16, 0);
+  texCoord0 = UV0;
 
-    //0.03/0 for /title text, bossbar name, world/server selection name/description text, resourcepack selection "Available" and "Selected" text.
-    //100.03/100 for Chat display, Recipe book search text
-    if (Color == vec4(62/255., 62/255., 62/255., Color.a) && (Position.z == 0 || Position.z == 100)) {
-        vertexColor = vec4(0); // remove shadow
-    }
+  // 0.03/0 for /title text, bossbar name, world/server selection name/description text, resourcepack selection "Available" and "Selected" text.
+  // 100.03/100 for Chat display, Recipe book search text
+  if (ivec3(floor(Color.rgb * 255.0 + 0.5)) == ivec3(62) && (vPos.z == 0.0 || vPos.z == 100.0)) {
+    // Remove shadow
+    vPos = vec3(0.0);
+    vertexColor = vec4(0.0);
+  }
+
+  gl_Position = ProjMat * ModelViewMat * vec4(vPos, 1.0);
+  vertexDistance = fog_distance(ModelViewMat, IViewRotMat * vPos, FogShape);
 }

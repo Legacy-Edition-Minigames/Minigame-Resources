@@ -1,101 +1,65 @@
 #version 150
 
-in vec4 vertexColor;
-
-flat in vec2 flatCorner;
-in vec2 Pos1;
-in vec2 Pos2;
-in vec4 Coords;
-in vec2 position;
-
 uniform vec4 ColorModulator;
 uniform mat4 ProjMat;
 
+in vec4 vertexColor;
+
+flat in vec2 flatCorner;
+in vec4 cornerPos;
+in vec2 pos1;
+in vec2 pos2;
+in vec4 coords;
+in vec2 position;
+
 out vec4 fragColor;
 
-vec4 colors[9] = vec4[](
-    vec4(0),
-    vec4(50, 50, 50, 255) / 255,
-    vec4(235, 235, 235, 235) / 255,
-    vec4(41, 56, 64, 222) / 255,
-    vec4(37, 49, 58, 210) / 255,
-    vec4(35, 49, 55, 234) / 255,
-    vec4(37, 51, 58, 230) / 255,
-    vec4(43, 57, 66, 217) / 255,
-    vec4(46, 63, 71, 210) / 255
+// Tooltip colors
+const vec4 COLORS[9] = vec4[](
+  vec4(0.0),
+  vec4(50.0, 50.0, 50.0, 255.0) / 255.0,
+  vec4(235.0, 235.0, 235.0, 235.0) / 255.0,
+  vec4(41.0, 56.0, 64.0, 222.0) / 255.0,
+  vec4(37.0, 49.0, 58.0, 210.0) / 255.0,
+  vec4(35.0, 49.0, 55.0, 234.0) / 255.0,
+  vec4(37.0, 51.0, 58.0, 230.0) / 255.0,
+  vec4(43.0, 57.0, 66.0, 217.0) / 255.0,
+  vec4(46.0, 63.0, 71.0, 210.0) / 255.0
 );
-
-int bitmap[64] = int[](
-    0, 0, 2, 2, 2, 2, 2, 2,
-    0, 2, 2, 2, 2, 2, 2, 2,
-    2, 2, 2, 1, 1, 1, 1, 1,
-    2, 2, 1, 5, 4, 7, 7, 7,
-    2, 2, 1, 4, 3, 8, 8, 8,
-    2, 2, 1, 7, 8, 9, 9, 9,
-    2, 2, 1, 7, 8, 9, 9, 9,
-    2, 2, 1, 7, 8, 9, 9, 9
+// Tooltip corner shape
+const int BITMAP[36] = int[](
+  0, 0, 2, 2, 2, 2,
+  0, 2, 2, 2, 2, 2,
+  2, 2, 2, 1, 1, 1,
+  2, 2, 1, 5, 4, 7,
+  2, 2, 1, 4, 3, 8,
+  2, 2, 1, 7, 8, 8
 );
-
-
 
 void main() {
-    vec4 color = vertexColor;
-    if (color.a == 0.0) {
-        discard;
-    }
+  vec4 color = vertexColor;
 
-    fragColor = color * ColorModulator;
+  // Discards a specific dark grey color
+  if (ProjMat[3][0] == -1.0 && ivec3(floor(color.rgb * 255.0 + 0.5)) == ivec3(16)) discard;
 
-     if (ProjMat[3][0] == -1.0 && color.g*255.0 == 16.0 && color.b*255.0 == 16.0 && color.r*255.0 == 16.0){
-        discard;
-    }
+  // Custom tooltip frame
+  if (flatCorner != vec2(-1.0)) {
+    //Actual Pos
+    vec2 aPos1 = round(cornerPos.xy / (flatCorner.x == 0 ? 1 - coords.z : 1 - coords.w)); // < Top-right corner
+    vec2 aPos2 = round(cornerPos.zw / (flatCorner.x == 0 ? coords.w : coords.z));         // < Bottom-left corner
 
-    if (flatCorner != vec2(-1))
-    {
-        //Actual Pos
-        vec2 APos1 = Pos1;
-        vec2 APos2 = Pos2;
-        APos1 = round(APos1 / (flatCorner.x == 0 ? 1 - Coords.z : 1 - Coords.w)); //Right-up corner
-        APos2 = round(APos2 / (flatCorner.x == 0 ? Coords.w : Coords.z)); //Left-down corner
+    ivec2 res = ivec2(abs(aPos1 - aPos2)) - 1; // < Resolution of frame
+    ivec2 stp = ivec2(min(aPos1, aPos2));      // < Top-left corner
+    ivec2 pos = ivec2(floor(position)) - stp;  // < Position in frame
 
-        ivec2 res = ivec2(abs(APos1 - APos2)) - 1; //Resolution of frame
-        ivec2 stp = ivec2(min(APos1, APos2)); //Left-Up corner
-        ivec2 pos = ivec2(floor(position)) - stp; //Position in frame
+    ivec2 corner = min(min(pos, res - pos), ivec2(5)); // < Distance to corner of tooltip, clamped
 
-        vec4 col = vec4(46, 63, 71, 210) / 255.0;
-        ivec2 corner = min(pos, res - pos);
+    // Discard very large tooltips (the legacy tooltip hiding technique?
+    //  Should be obsolete alongside most of this shader in newer versions)
+    if (res.x > 1000) discard;
+    else color = COLORS[BITMAP[corner.y * 6 + corner.x]];
+  }
 
-        if (res.x > 1000)
-        {
-            discard;
-        }
-        else
-        if (corner.x < 8 && corner.y < 8)
-        {
-            int bit = bitmap[corner.y * 8 + corner.x];
-            if (bit == 0)
-                discard;
-            if (bit != 9)
-                col = colors[bit];
-        }
-        else if (corner.x == 0 || corner.x == 1)
-            col = colors[2];
-        else if (corner.x == 2)
-            col = colors[1];
-        else if (corner.x == 3)
-            col = colors[7];
-        else if (corner.x == 4)
-            col = colors[8];
-        else if (corner.y == 0 || corner.y == 1)
-            col = colors[2];
-        else if (corner.y == 2)
-            col = colors[1];
-        else if (corner.y == 3)
-            col = colors[7];
-        else if (corner.y == 4)
-            col = colors[8];
-
-        fragColor = col;
-        
-    }
+  if (color.a <= 0.0) discard;
+  fragColor = color * ColorModulator;
 }
