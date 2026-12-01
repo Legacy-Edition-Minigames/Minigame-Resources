@@ -1,53 +1,51 @@
 #version 150
 
-in vec3 Position;
-in vec4 Color;
-
 uniform mat4 ModelViewMat;
 uniform mat4 ProjMat;
 
-uniform vec2 ScreenSize;
+in vec3 Position;
+in vec4 Color;
 
 out vec4 vertexColor;
-out vec4 Coords;
-out vec2 position;
 
 flat out vec2 flatCorner;
-out vec2 Pos1;
-out vec2 Pos2;
+out vec4 cornerPos;
+out vec4 coords;
+out vec2 position;
+
+const vec2[4] CORNERS = vec2[4](
+  vec2(0, 0), vec2(0, 1),
+  vec2(1, 1), vec2(1, 0)
+);
 
 void main() {
-    vertexColor = Color;
-    
-    gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);
+  vec3 vPos = Position;
+  vertexColor = Color;
 
-    Coords = vec4(-1);
-    position = vec2(-1);
-    Pos1 = vec2(-1);
-    Pos2 = vec2(-1);
-    flatCorner = vec2(-1);
+  flatCorner = vec2(-1.0);
+  cornerPos = vec4(-1.0);
+  coords = vec4(-1.0);
+  position = vec2(-1.0);
 
-    //Tooltip frame
-    if (Color.r != 0 && Color.g == 0 && Color.b != 0 && ProjMat[3][0] == -1)
-    {        
-        int id = gl_VertexID / 4;
+  //Tooltip frame
+  ivec3 color = ivec3(floor(Color.rgb * 255.0 + 0.5));
+  if (color.rb != ivec2(0) && color.g == 0 && ProjMat[3][0] == -1.0) {
+    if (gl_VertexID / 4 == 2) {
+      int vertex = gl_VertexID % 4;
 
-        int vertID = (gl_VertexID) % 4;
-        const vec2[4] corners = vec2[4](vec2(0, 0), vec2(0, 1), vec2(1, 1), vec2(1, 0));
-        vec2 ScrSize = 2 / vec2(ProjMat[0][0], -ProjMat[1][1]);
-        vec3 Pos = Position - vec3(corners[((gl_VertexID) ) % 4] * 10 - (10 / 2.0), 0);
+      vec2 ScrSize = 2.0 / vec2(ProjMat[0][0], -ProjMat[1][1]);
+      vec2 corner = CORNERS[vertex];
 
-        Pos1 = Pos2 = vec2(0);
-        if (vertID == 0) Pos1 = Pos.xy;
-        if (vertID == 2) Pos2 = Pos.xy;
+      vPos -= vec3(corner * 10.0 - 5.0, 0.0);
+      cornerPos = vec4(0.0);
+      if (vertex == 0) cornerPos.xy = vPos.xy;
+      else if (vertex == 2) cornerPos.zw = vPos.xy;
 
-        Coords.xy = ScrSize;
-        Coords.zw = flatCorner = corners[vertID];
-        position = Pos.xy;
+      coords = vec4(ScrSize, corner);
+      flatCorner = corner;
+      position = vPos.xy;
+    } else vPos.xy = vec2(0.0);
+  }
 
-        if (id != 2)
-            Pos.xy = vec2(0);        
-    
-        gl_Position = ProjMat * ModelViewMat * vec4(Pos, 1);
-    }
+  gl_Position = ProjMat * ModelViewMat * vec4(vPos, 1.0);
 }
