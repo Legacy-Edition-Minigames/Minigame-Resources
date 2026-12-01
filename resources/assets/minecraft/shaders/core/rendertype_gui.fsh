@@ -7,8 +7,6 @@ in vec4 vertexColor;
 
 flat in vec2 flatCorner;
 in vec4 cornerPos;
-in vec2 pos1;
-in vec2 pos2;
 in vec4 coords;
 in vec2 position;
 
